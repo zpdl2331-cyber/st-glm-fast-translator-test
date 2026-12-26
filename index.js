@@ -624,7 +624,7 @@ function buildSystemPrompt(settings, previousContext = "") {
         `CRITICAL KOREAN-JAPANESE BILINGUAL DIALOGUE MODE (NEVER SKIP 2ND/3RD QUOTES): Keep narration (outside dialogue) in Korean only. Even though the source text is in English, for EVERY spoken quote in the message (including the 2nd, 3rd, and final quotes in the same paragraph), translate it into BOTH natural spoken Japanese AND natural spoken Korean, wrapped in ${quoteOpen}...${quoteClose} with ${orderDesc}. NEVER output Korean-only dialogue, NEVER leave English text in dialogue, NEVER repeat Korean twice inside one quote, and NEVER nest or leave unclosed brackets. Exact format (notice ALL quotes in a paragraph use it): ${multiExample}`
       );
       rules.push(
-        "For the Japanese dialogue, NEVER use stiff textbook Japanese. Match each character's distinct voice, pronouns (e.g., 俺/僕/私, 君/お前), politeness level, sentence endings, hesitations, and roughness strictly to the scene and personality.",
+        "For the Japanese dialogue, NEVER use stiff textbook Japanese and NEVER mix Korean characters into the Japanese portion. Match each character's distinct voice, pronouns (e.g., 俺/僕/私, 君/お前), politeness level, sentence endings, hesitations, and roughness strictly to the scene and personality.",
         "Keep the emotional nuance, register (반말/존댓말), and intimacy of the Korean translation fully consistent with the Japanese line without flattening or exaggerating character tone."
       );
     } else {
@@ -963,6 +963,7 @@ function isMissingBilingual(sourceChunk, translatedChunk, settings) {
 
   const translatedQuotes = extractDialogueQuotes(translatedChunk, isCorner);
   let bilingualCount = 0;
+  let koreanOnlyQuotes = 0;
 
   for (const q of translatedQuotes) {
     const qInner = q.slice(1, -1);
@@ -990,6 +991,8 @@ function isMissingBilingual(sourceChunk, translatedChunk, settings) {
       }
     } else if (isJa && !JA_CHAR_RE.test(qInner) && EN_CHAR_RE.test(qInner)) {
       return true;
+    } else if (openCount === 0 && KO_CHAR_RE.test(qInner) && !foreignRe.test(qInner)) {
+      koreanOnlyQuotes++;
     }
 
     if (isValidBilingualInner(qInner, settings)) {
@@ -998,6 +1001,7 @@ function isMissingBilingual(sourceChunk, translatedChunk, settings) {
   }
 
   if (bilingualCount === 0) return true;
+  if (translatedQuotes.length > sourceDialogues.length && koreanOnlyQuotes > 0) return true;
   if (sourceDialogues.length >= 2 && bilingualCount < Math.ceil(sourceDialogues.length * 0.85)) {
     return true;
   }
@@ -2545,7 +2549,7 @@ async function loadSettingsUI() {
     if (rules.length === 0) {
       const empty = document.createElement("div");
       empty.className = "glm-ft-rules-empty";
-      empty.textContent = "저장된 규칙이 없어요. + 추가 버튼으로 만들어 두면 켜고 끌 수 있어요!";
+      empty.textContent = "+ 추가 버튼으로 만들어 두면 켜고 끌 수 있어요!";
       rulesListEl.appendChild(empty);
       return;
     }
@@ -2699,7 +2703,7 @@ async function loadSettingsUI() {
     if (prompts.length === 0) {
       const empty = document.createElement("div");
       empty.className = "glm-ft-rules-empty";
-      empty.textContent = "저장된 프롬프트가 없어요. + 추가 버튼으로 만들어 두면 골라 쓸 수 있어요!";
+      empty.textContent = "+ 추가 버튼으로 만들어 두면 골라 쓸 수 있어요!";
       promptsListEl.appendChild(empty);
       return;
     }
