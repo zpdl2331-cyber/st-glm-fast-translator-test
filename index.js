@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS = {
   bilingualLang: "en",
   bilingualOrder: "en_first",
   bilingualBracket: "square",
+  characterLangMap: {},
   translateUserInput: false,
   inputDisplayMode: "en",
   glossary: "",
@@ -86,11 +87,126 @@ function playCompletionSound() {
   }
 }
 
+function getCurrentCharacterInfo() {
+  try {
+    const ctx = getContext?.();
+    if (!ctx) return { key: "", label: "" };
+
+    if (ctx.groupId) {
+      const grp = Array.isArray(ctx.groups)
+        ? ctx.groups.find((g) => g && g.id === ctx.groupId)
+        : null;
+      return {
+        key: `group:${ctx.groupId}`,
+        label: String(grp?.name || "그룹 채팅").trim(),
+      };
+    }
+
+    if (
+      ctx.characterId !== undefined &&
+      ctx.characterId !== null &&
+      Array.isArray(ctx.characters) &&
+      ctx.characters[ctx.characterId]
+    ) {
+      const char = ctx.characters[ctx.characterId];
+      const name = String(char?.name || ctx.name2 || "").trim();
+      const key = char?.avatar ? `char:${char.avatar}` : name ? `name:${name}` : "";
+      return { key, label: name };
+    }
+
+    const fallbackName = String(ctx.name2 || "").trim();
+    if (fallbackName) {
+      return { key: `name:${fallbackName}`, label: fallbackName };
+    }
+  } catch {
+    // 컨텍스트 읽기 실패 시 무시
+  }
+  return { key: "", label: "" };
+}
+
+function getCharacterLangOverride() {
+  const { key } = getCurrentCharacterInfo();
+  if (!key) return "";
+  const map = extension_settings[MODULE_NAME]?.characterLangMap;
+  const val = map && typeof map === "object" ? map[key] : "";
+  return val === "ko" || val === "en" || val === "ja" ? val : "";
+}
+
+function setCharacterLangOverride(lang) {
+  const { key } = getCurrentCharacterInfo();
+  if (!key) return;
+  if (!extension_settings[MODULE_NAME]) {
+    extension_settings[MODULE_NAME] = { ...DEFAULT_SETTINGS };
+  }
+  const prevMap = extension_settings[MODULE_NAME].characterLangMap;
+  const map = prevMap && typeof prevMap === "object" ? { ...prevMap } : {};
+  if (!lang || map[key] === lang) {
+    delete map[key];
+  } else {
+    map[key] = lang;
+  }
+  extension_settings[MODULE_NAME].characterLangMap = map;
+  saveSettingsDebounced();
+}
+
 function getSettings() {
   if (!extension_settings[MODULE_NAME]) {
     extension_settings[MODULE_NAME] = { ...DEFAULT_SETTINGS };
   }
-  return Object.assign({}, DEFAULT_SETTINGS, extension_settings[MODULE_NAME]);
+  const merged = Object.assign({}, DEFAULT_SETTINGS, extension_settings[MODULE_NAME]);
+  const override = getCharacterLangOverride();
+  if (override === "ko") {
+    merged.bilingualDialogue = false;
+  } else if (override === "en") {
+    merged.bilingualDialogue = true;
+    merged.bilingualLang = "en";
+  } else if (override === "ja") {
+    merged.bilingualDialogue = true;
+    merged.bilingualLang = "ja";
+  }
+  return merged;
+}
+
+function syncBilingualControlsUI() {
+  const effective = getSettings();
+  const { key, label } = getCurrentCharacterInfo();
+  const override = getCharacterLangOverride();
+
+  const bilingualToggle = document.getElementById("glm_ft_bilingual");
+  const bilingualLangSelect = document.getElementById("glm_ft_bilingual_lang");
+  const bilingualOrderSelect = document.getElementById("glm_ft_bilingual_order");
+  const bilingualOptions = document.getElementById("glm_ft_bilingual_options");
+
+  if (bilingualToggle) {
+    bilingualToggle.checked = Boolean(effective.bilingualDialogue);
+  }
+  if (bilingualLangSelect) {
+    bilingualLangSelect.value = effective.bilingualLang || "en";
+  }
+  if (bilingualOptions) {
+    bilingualOptions.style.display = effective.bilingualDialogue ? "flex" : "none";
+  }
+  if (bilingualLangSelect && bilingualOrderSelect) {
+    const isJa = bilingualLangSelect.value === "ja";
+    const optEnFirst = bilingualOrderSelect.querySelector('option[value="en_first"]');
+    const optKoFirst = bilingualOrderSelect.querySelector('option[value="ko_first"]');
+    if (optEnFirst) optEnFirst.textContent = isJa ? "일본어 → 한글" : "영어 → 한글";
+    if (optKoFirst) optKoFirst.textContent = isJa ? "한글 → 일본어" : "한글 → 영어";
+  }
+
+  const charLabelEl = document.getElementById("glm_ft_char_lang_label");
+  if (charLabelEl) {
+    if (key) {
+      charLabelEl.textContent = override ? `👤 ${label} · 자동` : `👤 ${label}`;
+    } else {
+      charLabelEl.textContent = "👤 캐릭터 채팅방에서 설정";
+    }
+  }
+
+  document.querySelectorAll(".glm-ft-char-lang-btn").forEach((btn) => {
+    btn.disabled = !key;
+    btn.classList.toggle("active", Boolean(key && override === btn.dataset.lang));
+  });
 }
 
 function updateSetting(key, value) {
@@ -2003,6 +2119,7 @@ async function testConnection() {
 }
 
 async function openSettingsModal() {
+  syncBilingualControlsUI();
   const cardsWrap = document.getElementById("glm_ft_cards_wrap");
   const drawerContent = document.querySelector(".glm-ft-settings .inline-drawer-content");
   if (!cardsWrap || !drawerContent) return;
@@ -2199,7 +2316,6 @@ async function loadSettingsUI() {
   document.getElementById("glm_ft_fab")?.addEventListener("change", syncFloatingIcon);
   bindCheckbox("glm_ft_stream", "stream");
   bindCheckbox("glm_ft_parallel", "parallel");
-  bindCheckbox("glm_ft_bilingual", "bilingualDialogue");
   bindCheckbox("glm_ft_input_translate", "translateUserInput");
   bindCheckbox("glm_ft_glm_filter", "glmFilter");
   bindCheckbox("glm_ft_gemini_patch", "geminiStylePatch");
@@ -2212,23 +2328,37 @@ async function loadSettingsUI() {
     el.value = settings[key] || el.options[0]?.value || "";
     el.addEventListener("change", () => updateSetting(key, el.value));
   };
-  bindSelect("glm_ft_bilingual_lang", "bilingualLang");
   bindSelect("glm_ft_bilingual_order", "bilingualOrder");
   bindSelect("glm_ft_bilingual_bracket", "bilingualBracket");
   bindSelect("glm_ft_input_display", "inputDisplayMode");
 
+  const bilingualToggle = document.getElementById("glm_ft_bilingual");
   const bilingualLangSelect = document.getElementById("glm_ft_bilingual_lang");
-  const bilingualOrderSelect = document.getElementById("glm_ft_bilingual_order");
-  const syncBilingualOrderLabels = () => {
-    if (!bilingualLangSelect || !bilingualOrderSelect) return;
-    const isJa = bilingualLangSelect.value === "ja";
-    const optEnFirst = bilingualOrderSelect.querySelector('option[value="en_first"]');
-    const optKoFirst = bilingualOrderSelect.querySelector('option[value="ko_first"]');
-    if (optEnFirst) optEnFirst.textContent = isJa ? "일본어 → 한글" : "영어 → 한글";
-    if (optKoFirst) optKoFirst.textContent = isJa ? "한글 → 일본어" : "한글 → 영어";
-  };
-  syncBilingualOrderLabels();
-  bilingualLangSelect?.addEventListener("change", syncBilingualOrderLabels);
+
+  bilingualToggle?.addEventListener("change", () => {
+    if (getCharacterLangOverride()) {
+      setCharacterLangOverride("");
+    }
+    updateSetting("bilingualDialogue", bilingualToggle.checked);
+    syncBilingualControlsUI();
+  });
+
+  bilingualLangSelect?.addEventListener("change", () => {
+    if (getCharacterLangOverride()) {
+      setCharacterLangOverride("");
+    }
+    updateSetting("bilingualLang", bilingualLangSelect.value);
+    syncBilingualControlsUI();
+  });
+
+  document.querySelectorAll(".glm-ft-char-lang-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setCharacterLangOverride(btn.dataset.lang || "");
+      syncBilingualControlsUI();
+    });
+  });
+
+  syncBilingualControlsUI();
 
   const inputToggle = document.getElementById("glm_ft_input_translate");
   const inputOptions = document.getElementById("glm_ft_input_options");
@@ -2255,16 +2385,6 @@ async function loadSettingsUI() {
       updateSetting("forbiddenWords", forbiddenEl.value.trim())
     );
   }
-
-  const bilingualToggle = document.getElementById("glm_ft_bilingual");
-  const bilingualOptions = document.getElementById("glm_ft_bilingual_options");
-  const syncBilingualUI = () => {
-    if (bilingualOptions) {
-      bilingualOptions.style.display = bilingualToggle?.checked ? "flex" : "none";
-    }
-  };
-  syncBilingualUI();
-  bilingualToggle?.addEventListener("change", syncBilingualUI);
 
   const rulesListEl = document.getElementById("glm_ft_custom_rules_list");
   const addRuleBtn = document.getElementById("glm_ft_add_rule_btn");
@@ -2503,6 +2623,7 @@ jQuery(async () => {
   });
 
   eventSource.on(event_types.CHAT_CHANGED, () => {
+    syncBilingualControlsUI();
     setTimeout(refreshAllMessages, 100);
   });
 
