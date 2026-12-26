@@ -147,7 +147,7 @@
                 <button type="button" class="glm-ft-char-lang-btn" data-lang="ja">일본</button>
               </div>
             </div>
-            <span class="glm-ft-hint">한국=병기 끔 · 영어=한영 · 일본=한일 (한 번 더 누르면 해제)</span>
+            <span class="glm-ft-hint">한국=한글대사만 / 영어=한영병기 / 일본=한일병기 (다시 누르면 해제)</span>
           </div>
 
           <label class="glm-ft-toggle-item">
@@ -179,8 +179,8 @@
 
           <label class="glm-ft-toggle-item">
             <div class="glm-ft-toggle-text">
-              <span class="glm-ft-toggle-label">✨ 잼민이 패치 (제미나이풍 자연 의역)</span>
-              <span class="glm-ft-hint">번역투·직역을 빼고 제미나이 한출처럼 자연스러운 한국 소설체로 의역해요 (테스트)</span>
+              <span class="glm-ft-toggle-label">🤖 잼민이 패치</span>
+              <span class="glm-ft-hint">잼민이를 그리워하는 나노짚단을 위해...</span>
             </div>
             <span class="glm-ft-switch">
               <input id="glm_ft_gemini_patch" type="checkbox" />
@@ -262,12 +262,19 @@
               </span>
             </label>
             <div id="glm_ft_custom_prompt_box" class="glm-ft-subbox">
-              <textarea
-                id="glm_ft_custom_prompt"
-                class="text_pole textarea_compact"
-                rows="4"
-                placeholder="대디 아앙"
-              ></textarea>
+              <div class="glm-ft-rules-header">
+                <span class="glm-ft-hint" style="margin: 0;">
+                  여러 개 저장해 두고 하나만 켜서 바꿔 쓸 수 있어요
+                </span>
+                <button
+                  id="glm_ft_add_prompt_btn"
+                  type="button"
+                  class="menu_button glm-ft-mini-add-btn"
+                >
+                  + 추가
+                </button>
+              </div>
+              <div id="glm_ft_custom_prompts_list" class="glm-ft-rules-list"></div>
             </div>
           </div>
 

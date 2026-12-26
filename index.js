@@ -24,6 +24,8 @@ const DEFAULT_SETTINGS = {
   bilingualLang: "en",
   bilingualOrder: "en_first",
   bilingualBracket: "square",
+  bilingualBracketEn: "",
+  bilingualBracketJa: "",
   characterLangMap: {},
   translateUserInput: false,
   inputDisplayMode: "en",
@@ -40,6 +42,8 @@ const DEFAULT_SETTINGS = {
   pruneHistoryOnAdopt: false,
   useCustomPrompt: false,
   customPrompt: "",
+  customPrompts: [],
+  customPromptsMigrated: false,
 };
 
 const DEFAULT_THINKING_TAGS = ["think", "thought", "thinking", "reasoning", "antthinking"];
@@ -164,6 +168,11 @@ function getSettings() {
     merged.bilingualDialogue = true;
     merged.bilingualLang = "ja";
   }
+  if (merged.bilingualLang === "ja") {
+    merged.bilingualBracket = merged.bilingualBracketJa || merged.bilingualBracket || "corner";
+  } else {
+    merged.bilingualBracket = merged.bilingualBracketEn || merged.bilingualBracket || "square";
+  }
   return merged;
 }
 
@@ -175,6 +184,7 @@ function syncBilingualControlsUI() {
   const bilingualToggle = document.getElementById("glm_ft_bilingual");
   const bilingualLangSelect = document.getElementById("glm_ft_bilingual_lang");
   const bilingualOrderSelect = document.getElementById("glm_ft_bilingual_order");
+  const bilingualBracketSelect = document.getElementById("glm_ft_bilingual_bracket");
   const bilingualOptions = document.getElementById("glm_ft_bilingual_options");
 
   if (bilingualToggle) {
@@ -182,6 +192,9 @@ function syncBilingualControlsUI() {
   }
   if (bilingualLangSelect) {
     bilingualLangSelect.value = effective.bilingualLang || "en";
+  }
+  if (bilingualBracketSelect) {
+    bilingualBracketSelect.value = effective.bilingualBracket || "square";
   }
   if (bilingualOptions) {
     bilingualOptions.style.display = effective.bilingualDialogue ? "flex" : "none";
@@ -251,6 +264,47 @@ function saveCustomRules(rules) {
   extension_settings[MODULE_NAME].customRules = Array.isArray(rules) ? rules : [];
   extension_settings[MODULE_NAME].customRulesMigrated = true;
   saveSettingsDebounced();
+}
+
+function getCustomPrompts() {
+  if (!extension_settings[MODULE_NAME]) {
+    extension_settings[MODULE_NAME] = { ...DEFAULT_SETTINGS };
+  }
+  const stored = extension_settings[MODULE_NAME];
+  if (Array.isArray(stored.customPrompts)) {
+    return stored.customPrompts;
+  }
+  if (!stored.customPromptsMigrated && stored.customPrompt && String(stored.customPrompt).trim()) {
+    const migrated = [
+      {
+        id: "prompt_legacy",
+        name: "기본 나만의 프롬프트",
+        content: String(stored.customPrompt).trim(),
+        enabled: true,
+      },
+    ];
+    stored.customPrompts = migrated;
+    stored.customPromptsMigrated = true;
+    saveSettingsDebounced();
+    return migrated;
+  }
+  stored.customPrompts = [];
+  stored.customPromptsMigrated = true;
+  return stored.customPrompts;
+}
+
+function saveCustomPrompts(prompts) {
+  if (!extension_settings[MODULE_NAME]) {
+    extension_settings[MODULE_NAME] = { ...DEFAULT_SETTINGS };
+  }
+  extension_settings[MODULE_NAME].customPrompts = Array.isArray(prompts) ? prompts : [];
+  extension_settings[MODULE_NAME].customPromptsMigrated = true;
+  saveSettingsDebounced();
+}
+
+function getActiveCustomPrompt() {
+  const active = getCustomPrompts().find((p) => p.enabled && p.content?.trim());
+  return active ? active.content.trim() : "";
 }
 
 function getBilingualBrackets(settings) {
@@ -418,8 +472,9 @@ function preprocessGlmText(text, settings) {
 function buildSystemPrompt(settings, previousContext = "") {
   const rules = [];
 
-  if (settings.useCustomPrompt && settings.customPrompt?.trim()) {
-    rules.push(settings.customPrompt.trim());
+  const activeCustomPrompt = settings.useCustomPrompt ? getActiveCustomPrompt() : "";
+  if (activeCustomPrompt) {
+    rules.push(activeCustomPrompt);
   } else {
     rules.push(
       "Translate the English roleplay/novel text into natural, modern, fluent Korean.",
@@ -1608,6 +1663,19 @@ function hasValidCachedTranslation(msg) {
   return syncActiveSwipeTranslation(msg);
 }
 
+function isMostlyKoreanText(rawText, settings) {
+  if (!rawText) return false;
+  const { text: withoutBlocks } = extractProtectedInfoBlocks(rawText, settings);
+  const cleaned = withoutBlocks
+    .replace(/__GLM_INFOBLOCK_\d+__/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/https?:\/\/\S+/gi, " ");
+  const koCount = (cleaned.match(/[가-힣]/g) || []).length;
+  const foreignCount = (cleaned.match(/[A-Za-z\u3040-\u309F\u30A0-\u30FF]/g) || []).length;
+  const total = koCount + foreignCount;
+  return total >= 10 && koCount / total >= 0.7;
+}
+
 async function translateMessage(mesId, force = false) {
   const settings = getSettings();
   if (!settings.enabled) return;
@@ -1621,6 +1689,11 @@ async function translateMessage(mesId, force = false) {
       msg.extra.glm_show_original ? msg.mes : msg.extra.glm_translation,
       false
     );
+    ensureMessageControls(mesId);
+    return;
+  }
+
+  if (!force && isMostlyKoreanText(msg.mes, settings)) {
     ensureMessageControls(mesId);
     return;
   }
@@ -2329,8 +2402,21 @@ async function loadSettingsUI() {
     el.addEventListener("change", () => updateSetting(key, el.value));
   };
   bindSelect("glm_ft_bilingual_order", "bilingualOrder");
-  bindSelect("glm_ft_bilingual_bracket", "bilingualBracket");
   bindSelect("glm_ft_input_display", "inputDisplayMode");
+
+  const bilingualBracketSelect = document.getElementById("glm_ft_bilingual_bracket");
+  if (bilingualBracketSelect) {
+    bilingualBracketSelect.addEventListener("change", () => {
+      const val = bilingualBracketSelect.value;
+      const curLang = getSettings().bilingualLang;
+      if (curLang === "ja") {
+        updateSetting("bilingualBracketJa", val);
+      } else {
+        updateSetting("bilingualBracketEn", val);
+      }
+      updateSetting("bilingualBracket", val);
+    });
+  }
 
   const bilingualToggle = document.getElementById("glm_ft_bilingual");
   const bilingualLangSelect = document.getElementById("glm_ft_bilingual_lang");
@@ -2539,13 +2625,154 @@ async function loadSettingsUI() {
   syncCustomPromptUI();
   useCustomPromptToggle?.addEventListener("change", syncCustomPromptUI);
 
-  const customPromptEl = document.getElementById("glm_ft_custom_prompt");
-  if (customPromptEl) {
-    customPromptEl.value = settings.customPrompt || "";
-    customPromptEl.addEventListener("input", () =>
-      updateSetting("customPrompt", customPromptEl.value)
-    );
-  }
+  const promptsListEl = document.getElementById("glm_ft_custom_prompts_list");
+  const addPromptBtn = document.getElementById("glm_ft_add_prompt_btn");
+
+  const openPromptEditorPopup = async (existingPrompt = null) => {
+    const wrap = document.createElement("div");
+    wrap.style.display = "flex";
+    wrap.style.flexDirection = "column";
+    wrap.style.gap = "8px";
+    wrap.style.textAlign = "left";
+
+    const nameLabel = document.createElement("label");
+    nameLabel.className = "glm-ft-field-label";
+    nameLabel.textContent = "프롬프트 이름";
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "text_pole";
+    nameInput.placeholder = "예: 내 전용 1번, 사극 전용";
+    nameInput.value = existingPrompt?.name || "";
+
+    const contentLabel = document.createElement("label");
+    contentLabel.className = "glm-ft-field-label";
+    contentLabel.textContent = "프롬프트 내용";
+    const contentInput = document.createElement("textarea");
+    contentInput.className = "text_pole";
+    contentInput.rows = 5;
+    contentInput.placeholder = "직접 사용할 번역 프롬프트 전체를 입력해 주세요";
+    contentInput.value = existingPrompt?.content || "";
+
+    wrap.appendChild(nameLabel);
+    wrap.appendChild(nameInput);
+    wrap.appendChild(contentLabel);
+    wrap.appendChild(contentInput);
+
+    const confirmed = await callGenericPopup(wrap, POPUP_TYPE.CONFIRM, "", {
+      wide: true,
+      okButton: "저장",
+      cancelButton: "취소",
+    });
+    if (!confirmed) return;
+
+    const name = nameInput.value.trim() || "새 프롬프트";
+    const content = contentInput.value.trim();
+    if (!content) {
+      toastr?.warning?.("프롬프트 내용을 입력해 주세요.", "💎 베녜 번역기");
+      return;
+    }
+
+    let prompts = [...getCustomPrompts()];
+    if (existingPrompt) {
+      const idx = prompts.findIndex((p) => p.id === existingPrompt.id);
+      if (idx !== -1) {
+        prompts[idx] = { ...prompts[idx], name, content };
+      }
+    } else {
+      prompts = prompts.map((p) => ({ ...p, enabled: false }));
+      prompts.push({
+        id: `prompt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        content,
+        enabled: true,
+      });
+    }
+    saveCustomPrompts(prompts);
+    renderCustomPromptsList();
+  };
+
+  const renderCustomPromptsList = () => {
+    if (!promptsListEl) return;
+    const prompts = getCustomPrompts();
+    promptsListEl.innerHTML = "";
+
+    if (prompts.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "glm-ft-rules-empty";
+      empty.textContent = "저장된 프롬프트가 없어요. + 추가 버튼으로 만들어 두면 골라 쓸 수 있어요!";
+      promptsListEl.appendChild(empty);
+      return;
+    }
+
+    for (const promptItem of prompts) {
+      const item = document.createElement("div");
+      item.className = "glm-ft-rule-item";
+
+      const info = document.createElement("div");
+      info.className = "glm-ft-rule-info";
+      const nameEl = document.createElement("div");
+      nameEl.className = "glm-ft-rule-name";
+      nameEl.textContent = promptItem.name || "나만의 프롬프트";
+      const prevEl = document.createElement("div");
+      prevEl.className = "glm-ft-rule-preview";
+      prevEl.textContent = promptItem.content || "";
+      info.appendChild(nameEl);
+      info.appendChild(prevEl);
+
+      const actions = document.createElement("div");
+      actions.className = "glm-ft-rule-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "glm-ft-icon-btn";
+      editBtn.title = "수정";
+      editBtn.textContent = "✏️";
+      editBtn.addEventListener("click", () => openPromptEditorPopup(promptItem));
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "glm-ft-icon-btn";
+      delBtn.title = "삭제";
+      delBtn.textContent = "🗑️";
+      delBtn.addEventListener("click", () => {
+        const next = getCustomPrompts().filter((p) => p.id !== promptItem.id);
+        saveCustomPrompts(next);
+        renderCustomPromptsList();
+      });
+
+      const swLabel = document.createElement("label");
+      swLabel.className = "glm-ft-switch";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = Boolean(promptItem.enabled);
+      cb.addEventListener("change", () => {
+        const next = getCustomPrompts().map((p) =>
+          p.id === promptItem.id
+            ? { ...p, enabled: cb.checked }
+            : cb.checked
+            ? { ...p, enabled: false }
+            : p
+        );
+        saveCustomPrompts(next);
+        renderCustomPromptsList();
+      });
+      const slider = document.createElement("span");
+      slider.className = "glm-ft-slider";
+      swLabel.appendChild(cb);
+      swLabel.appendChild(slider);
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+      actions.appendChild(swLabel);
+
+      item.appendChild(info);
+      item.appendChild(actions);
+      promptsListEl.appendChild(item);
+    }
+  };
+
+  renderCustomPromptsList();
+  addPromptBtn?.addEventListener("click", () => openPromptEditorPopup(null));
 
   populateProfileDropdown();
 
