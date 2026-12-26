@@ -327,32 +327,40 @@ function buildSystemPrompt(settings, previousContext = "") {
     }
 
     if (settings.geminiStylePatch) {
-      let nameHint = "";
+      let userName = "";
+      let charName = "";
       try {
         const ctx = getContext?.();
-        const userName = String(ctx?.name1 || "").trim();
-        const charName = String(ctx?.name2 || "").trim();
-        if (userName || charName) {
-          const parts = [];
-          if (userName) parts.push(`User: ${userName}`);
-          if (charName) parts.push(`Character: ${charName}`);
-          nameHint = ` (Current names — ${parts.join(", ")})`;
-        }
+        userName = String(ctx?.name1 || "").trim();
+        charName = String(ctx?.name2 || "").trim();
       } catch {
         // 컨텍스트 읽기 실패 시 무시
       }
 
+      const exChar = charName || "준호";
+      const exUser = userName || "서연";
+      const parts = [];
+      if (userName) parts.push(`User: ${userName}`);
+      if (charName) parts.push(`Character: ${charName}`);
+      const nameLine =
+        parts.length > 0
+          ? `현재 대화 인물 — ${parts.join(", ")} (용어집에 한글 이름이 있으면 용어집 표기를 우선)`
+          : "";
+
       rules.push(
-        "GEMINI-STYLE NATURAL KOREAN NOVEL PATCH (HIGHEST PRIORITY): Write like a top-tier native Korean web novel author with zero translationese. Rewrite English syntax freely into fluid, vivid Korean."
+        "[잼민이 패치 — 최우선 문체 지침] 번역기 티를 완전히 빼고, 한국인이 처음부터 쓴 최상급 한국 웹소설처럼 자연스럽고 생생하게 의역하세요."
       );
       rules.push(
-        `Pronouns & Names: Avoid repeating '그/그의/그녀/그것/그들' mechanically. Omit obvious subjects, use '제' naturally instead of repetitive '자신의', and use character/user names naturally where a Korean novel would${nameHint}.`
+        `1) 대명사 박멸·주어 생략: 지문에서 '그/그의/그녀/그녀의/그것'을 반복하지 마세요(한 문단에 최대 1회 이하). 문단 첫 문장이나 시점이 바뀔 때는 '그/그녀' 대신 캐릭터·유저 이름을 자연스럽게 쓰고, 같은 인물의 연속 동작은 주어를 생략하세요. '자신의' 대신 '제'를 자연스럽게 쓰세요.${nameLine ? ` (${nameLine})` : ""}`
       );
       rules.push(
-        "Vivid Korean Verbs & Flow: Replace stiff literal verbs or translationese (such as '재배열되다', '~로서의', '수행하다', '턱근육을 조이다', '~하는 그런 ~') with crisp native Korean verbs, subtle adverbs/onomatopoeia (e.g., 톡, 툭, 쏙, 훅, 철컥), and natural clause connectors (~더니, ~고는, ~자마자, ~기가 무섭게) instead of choppy English fragments."
+        "2) 번역투 금지·문장 호흡: 영어 어순을 그대로 옮기지 말고 한국 소설처럼 유려하게 연결(~더니, ~고는, ~자마자)하세요. 수식어가 긴 영어 문장은 두 문장으로 간결하게 끊으세요. '~로서의', '~하는 그런(종류의)', '~의지의 표현이었다', '수행하다', '재배열되다', '턱근육을 조이다' 같은 번역체·논문체를 절대 쓰지 마세요."
       );
       rules.push(
-        "Dialogue & Cultural Context: Render spoken English into lively, idiomatic everyday Korean (avoid stiff dubbingese) while strictly preserving each character's distinct personality, tone, and emotional intensity without flattening or exaggerating. If the source text already contains Korean dialogue, polish only awkward phrasing while keeping its original tone and intensity intact. Adapt everyday setting words naturally to the scene's cultural context (use natural Korean daily/apartment terms when set in Korea; preserve foreign atmosphere when set abroad)."
+        "3) 대사 입말·현지화·사실 보존: 대사에서 '난 너를/나는 네가' 같은 불필요한 주어를 빼고 자연스러운 한국어 입말로 옮기되, 캐릭터 고유의 성격·어조·감정 강도는 임의로 바꾸지 마세요. 원문에 한국어가 섞여 있으면 어색한 표현만 자연스럽게 다듬으세요. 한국 배경이면 '데드볼트→현관 잠금장치'처럼 한국 일상어를 쓰고, 외국 배경이면 원작 분위기를 유지하세요. 단, 원문의 실제 동작(앉음/섬 등)과 사실은 절대 바꾸지 마세요."
+      );
+      rules.push(
+        `4) 문체 감각 참고 (단어 복붙 금지, 호흡만 참고):\n❌ "그가 그녀를 바라보았다. 그녀는 발끝을 모았다. 그는 턱근육을 조이며 문을 닫았다. 데드볼트가 잠겼다."\n⭕ "${exChar}가 ${exUser}를 바라보았다. 발끝을 안으로 모은 채였다. 턱에 힘을 주며 문을 닫자 잠금장치가 단단히 걸렸다."\n❌ "누군가에게 이런 호의를 베풀어 본 적 없는 남자가 서툴게 시도하고 있다는 의지의 표현이었다."\n⭕ "누구한테도 이런 적 없는 남자의 서툰 행동이었다. 스스로도 어색하다는 걸 알면서도 멈출 생각은 없어 보였다."`
       );
     }
 
