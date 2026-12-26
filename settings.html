@@ -1,0 +1,281 @@
+<div class="glm-ft-settings">
+  <div class="inline-drawer">
+    <div class="inline-drawer-toggle inline-drawer-header">
+      <b>🧪 베녜 테스트 (잼민이패치)</b>
+      <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+    </div>
+    <div class="inline-drawer-content">
+      <div id="glm_ft_cards_wrap">
+        <!-- 1. 기본 스위치 카드 -->
+        <div class="glm-ft-card">
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">🟢 확장 켜기</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_enabled" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">📩 새 답장 자동 번역</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_auto" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">🪄 요술봉 메뉴에 바로가기</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_wand_menu" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">🔔 번역 완료 알림음</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_sound" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">💎 플로팅 아이콘 띄우기</span>
+              <span class="glm-ft-hint">드래그해서 원하는 위치에 고정</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_fab" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <!-- 2. 연결 프로필 카드 -->
+        <div class="glm-ft-card">
+          <div class="glm-ft-card-title">
+            <span>🔌 번역 프로필</span>
+          </div>
+          <div class="glm-ft-row">
+            <div class="glm-ft-inline">
+              <select id="glm_ft_profile" class="text_pole">
+                <option value="">-- 연결 프로필 선택 --</option>
+              </select>
+              <button
+                id="glm_ft_refresh_profiles"
+                type="button"
+                class="menu_button"
+                title="연결 프로필 목록 새로고침"
+              >
+                🔄
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 속도 & 보기 카드 -->
+        <div class="glm-ft-card">
+          <div class="glm-ft-card-title">
+            <span>🚀 속도 &amp; 보기</span>
+          </div>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">⚡ 실시간 번역</span>
+              <span class="glm-ft-hint">확장 자체 기능이라 실리태번 메인 스트리밍 설정과 무관</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_stream" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">🚀 장문 병렬 쪼개기</span>
+              <span class="glm-ft-hint">긴 글을 최대 3등분으로 동시 번역해 속도가 2배 빨라져요 (단, 쪼개서 번역하므로 드물게 앞뒤 문단 말투가 어긋날 수 있어요)</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_parallel" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">💬 대사 병기 (한영 / 한일)</span>
+              <span class="glm-ft-hint">지문은 한글만 · 대사만 원어/일본어 같이</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_bilingual" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+          <div id="glm_ft_bilingual_options" class="glm-ft-subbox">
+            <div class="glm-ft-inline">
+              <select id="glm_ft_bilingual_lang" class="text_pole">
+                <option value="en">🇺🇸 한영병기</option>
+                <option value="ja">🇯🇵 한일병기</option>
+              </select>
+              <select id="glm_ft_bilingual_order" class="text_pole">
+                <option value="en_first">영어 → 한글</option>
+                <option value="ko_first">한글 → 영어</option>
+              </select>
+              <select id="glm_ft_bilingual_bracket" class="text_pole">
+                <option value="square">[대괄호]</option>
+                <option value="round">(소괄호)</option>
+                <option value="corner">「낫표 [한글]」</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">✍️ 한글 인풋 영어로 보내기</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_input_translate" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+          <div id="glm_ft_input_options" class="glm-ft-subbox">
+            <select id="glm_ft_input_display" class="text_pole">
+              <option value="en">전송 후 영문 번역본 보기</option>
+              <option value="ko">전송 후 한글 원문 보기</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4. GLM 핵심 필터 카드 -->
+        <div class="glm-ft-card glm-ft-card-accent">
+          <div class="glm-ft-card-title">
+            <span>💎 GLM 단점은 빼고, 장점만 살리기</span>
+            <span class="glm-ft-badge">💎 핵심</span>
+          </div>
+          <div class="glm-ft-hint" style="margin-bottom: 4px;">
+            기본은 자연스러운 한국 소설체·구어체로 번역돼요 (꺼도 기본 문체는 유지!)
+          </div>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">✨ 잼민이 패치 (제미나이풍 자연 의역)</span>
+              <span class="glm-ft-hint">번역투·직역을 빼고 제미나이 한출처럼 자연스러운 한국 소설체로 의역해요 (테스트)</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_gemini_patch" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">GLM 단점 자동 보정 (추천)</span>
+              <span class="glm-ft-hint">한글 번역 시 대시(—) 제거 · 과한 비유·직역투 순화</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_glm_filter" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+
+          <label class="glm-ft-toggle-item">
+            <div class="glm-ft-toggle-text">
+              <span class="glm-ft-toggle-label">✂️ 지문 20% 다이어트</span>
+              <span class="glm-ft-hint">대사는 유지 · 긴 속마음만 줄이기</span>
+            </div>
+            <span class="glm-ft-switch">
+              <input id="glm_ft_compress" type="checkbox" />
+              <span class="glm-ft-slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <!-- 5. 용어집 & 관리 카드 -->
+        <div class="glm-ft-card">
+          <div class="glm-ft-card-title">
+            <span>📌 용어·문체 &amp; 관리</span>
+          </div>
+          <div class="glm-ft-row">
+            <label for="glm_ft_glossary" class="glm-ft-field-label">
+              🏷️ 고정 용어집 (한 줄에 하나씩: 영어=한글)
+            </label>
+            <textarea
+              id="glm_ft_glossary"
+              class="text_pole textarea_compact"
+              rows="3"
+              placeholder="Baron=바론&#10;Angel=천사&#10;Sweetheart=달콤한 그대여"
+            ></textarea>
+
+            <label for="glm_ft_forbidden" class="glm-ft-field-label">
+              🚫 출력 금지어 (쉼표로 구분)
+            </label>
+            <input
+              id="glm_ft_forbidden"
+              type="text"
+              class="text_pole"
+              placeholder="예: 굳은살, 포식자, 바이스"
+            />
+
+            <div class="glm-ft-rules-header">
+              <span class="glm-ft-field-label" style="margin-top: 0;">
+                📝 추가 문체 지침 (선택 · 여러 개 토글)
+              </span>
+              <button
+                id="glm_ft_add_rule_btn"
+                type="button"
+                class="menu_button glm-ft-mini-add-btn"
+              >
+                + 추가
+              </button>
+            </div>
+            <div id="glm_ft_custom_rules_list" class="glm-ft-rules-list"></div>
+
+            <label class="glm-ft-toggle-item" style="margin-top: 4px;">
+              <div class="glm-ft-toggle-text">
+                <span class="glm-ft-toggle-label">📜 나만의 프롬프트 직접 쓰기</span>
+                <span class="glm-ft-hint">기본 규칙 대신 내 프롬프트만 사용</span>
+              </div>
+              <span class="glm-ft-switch">
+                <input id="glm_ft_use_custom_prompt" type="checkbox" />
+                <span class="glm-ft-slider"></span>
+              </span>
+            </label>
+            <div id="glm_ft_custom_prompt_box" class="glm-ft-subbox">
+              <textarea
+                id="glm_ft_custom_prompt"
+                class="text_pole textarea_compact"
+                rows="4"
+                placeholder="대디 아앙"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="glm-ft-action-row" style="margin-top: 8px;">
+            <button id="glm_ft_test_btn" type="button" class="menu_button">
+              🔌 연결 테스트
+            </button>
+            <button id="glm_ft_clear_cache" type="button" class="menu_button">
+              🧹 캐시 삭제
+            </button>
+            <button id="glm_ft_self_update" type="button" class="menu_button">
+              💎 업데이트
+            </button>
+          </div>
+          <div id="glm_ft_status" class="glm-ft-hint" style="margin-top: 4px;"></div>
+          <div class="glm-ft-hint" style="margin-top: 2px;">
+            ※ 업데이트 시 새 버전이 있으면 자동 새로고침돼요.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

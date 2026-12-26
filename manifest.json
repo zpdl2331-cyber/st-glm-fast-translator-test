@@ -1,0 +1,12 @@
+{
+  "display_name": "🧪 베녜 테스트 (잼민이패치)",
+  "loading_order": 10,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "generate_interceptor": "glmFtInterceptor",
+  "author": "Made with 💎",
+  "version": "1.0.0",
+  "homePage": "https://github.com/zpdl2331-cyber/st-glm-fast-translator-test"
+}
