@@ -469,7 +469,28 @@ function preprocessGlmText(text, settings) {
 /**
  * 젬마(Gemma) 등 경량 모델에 최적화된 짧고 명확한 번역+윤문 시스템 프롬프트
  */
-function buildSystemPrompt(settings, previousContext = "") {
+function escapeRegexChars(str) {
+  return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function filterGlossaryForSource(items, sourceText) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const text = String(sourceText || "");
+  if (!text.trim()) return items;
+  const lowerText = text.toLowerCase();
+
+  return items.filter((item) => {
+    const src = String(item?.src || "").trim();
+    if (!src) return false;
+    if (/^[A-Za-z0-9]/.test(src) && /[A-Za-z0-9]$/.test(src)) {
+      const re = new RegExp(`\\b${escapeRegexChars(src)}\\b`, "i");
+      return re.test(text);
+    }
+    return lowerText.includes(src.toLowerCase());
+  });
+}
+
+function buildSystemPrompt(settings, previousContext = "", sourceText = "") {
   const rules = [];
 
   const activeCustomPrompt = settings.useCustomPrompt ? getActiveCustomPrompt() : "";
@@ -574,7 +595,9 @@ function buildSystemPrompt(settings, previousContext = "") {
     const activeRules = getCustomRules().filter((r) => r.enabled && r.content?.trim());
     if (activeRules.length > 0) {
       const ruleLines = activeRules.map((r) => `- ${r.content.trim()}`).join("\n");
-      rules.push(`Additional style rules:\n${ruleLines}`);
+      rules.push(
+        `[USER STYLE OVERRIDE — HIGHEST PRIORITY (MUST OBEY EVEN IF IT CONFLICTS WITH DEFAULT TONE RULES)]:\nApply the following user style instructions strictly to the Korean translation (e.g., speech level like 반말/존댓말, tone, formatting):\n${ruleLines}`
+      );
     }
   }
 
@@ -584,10 +607,12 @@ function buildSystemPrompt(settings, previousContext = "") {
     );
   }
 
-  const glossaryItems = parseGlossary(settings.glossary);
+  const glossaryItems = filterGlossaryForSource(parseGlossary(settings.glossary), sourceText);
   if (glossaryItems.length > 0) {
     const pairs = glossaryItems.map((item) => `${item.src} -> ${item.dst}`);
-    rules.push(`Glossary / Tone (MUST follow strictly): ${pairs.join(", ")}`);
+    rules.push(
+      `Glossary (apply ONLY when the exact source term appears in the text; NEVER substitute other character names): ${pairs.join(", ")}`
+    );
   }
 
   if (settings.forbiddenWords && settings.forbiddenWords.trim()) {
@@ -1803,7 +1828,7 @@ async function translateMessage(mesId, force = false) {
     const temp = force ? 0.35 : 0.2;
     const retryTemp = Math.min(temp + 0.15, 0.6);
     if (chunks.length === 1) {
-      const systemPrompt = buildSystemPrompt(settings);
+      const systemPrompt = buildSystemPrompt(settings, "", chunks[0]);
       const finalText = await callConnectionProfile({
         profileId: settings.profileId,
         systemPrompt,
@@ -1844,7 +1869,7 @@ async function translateMessage(mesId, force = false) {
       await Promise.all(
         chunks.map(async (chunk, idx) => {
           const prevContext = idx > 0 ? getTailContext(chunks[idx - 1]) : "";
-          const systemPrompt = buildSystemPrompt(settings, prevContext);
+          const systemPrompt = buildSystemPrompt(settings, prevContext, chunk);
           let doneText = await callConnectionProfile({
             profileId: settings.profileId,
             systemPrompt,
